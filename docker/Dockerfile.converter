@@ -1,0 +1,55 @@
+# ─── Stage 1: Build TypeScript ────────────────────────────────
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY tsconfig.json ./
+COPY src ./src
+RUN npx tsc
+
+# ─── Stage 2: Production with LibreOffice ─────────────────────
+FROM node:20-alpine AS production
+
+# Install LibreOffice and required fonts
+# This is the key differentiator — LibreOffice runs in THIS container only,
+# keeping the main backend container small and fast.
+RUN apk add --no-cache \
+    libreoffice \
+    libreoffice-writer \
+    libreoffice-calc \
+    libreoffice-impress \
+    font-noto \
+    font-noto-cjk \
+    font-noto-emoji \
+    ttf-dejavu \
+    ttf-liberation \
+    fontconfig \
+    && fc-cache -f \
+    && rm -rf /var/cache/apk/*
+
+# Security: run as non-root
+RUN addgroup -g 1001 converter && \
+    adduser -u 1001 -G converter -s /bin/sh -D converter
+
+WORKDIR /app
+
+# Copy built app and production dependencies
+COPY --from=builder --chown=converter:converter /app/dist ./dist
+COPY --from=builder --chown=converter:converter /app/package*.json ./
+RUN npm ci --only=production && npm cache clean --force
+
+# Create work directory
+RUN mkdir -p /tmp/converter && chown converter:converter /tmp/converter
+
+USER converter
+
+ENV NODE_ENV=production
+ENV PORT=3001
+ENV WORK_DIR=/tmp/converter
+
+EXPOSE 3001
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:3001/health || exit 1
+
+CMD ["node", "dist/index.js"]

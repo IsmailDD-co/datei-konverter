@@ -1,0 +1,98 @@
+version: '3.9'
+
+# ─────────────────────────────────────────────────────────────
+# DateiKonverter Ultimate — Docker Compose
+#
+# Architecture:
+#   ┌─────────────┐      HTTP       ┌──────────────────┐
+#   │   Backend   │ ──────────────▶ │ Converter Service │
+#   │  (Express)  │  :3001/convert  │  (LibreOffice)   │
+#   │   :3000     │ ◀────────────── │    :3001         │
+#   └─────────────┘   file response └──────────────────┘
+#         │
+#    Client (Web/Mobile)
+#
+# Inter-Service Communication:
+#   - Backend forwards heavy format requests to converter
+#   - Communication via Docker internal network (service names as DNS)
+#   - Backend calls: http://converter:3001/convert
+#   - No external port exposed for converter (security)
+# ─────────────────────────────────────────────────────────────
+
+services:
+  # ─── Main Backend API ────────────────────────────────────────
+  backend:
+    build:
+      context: ../backend
+      dockerfile: ../docker/Dockerfile.backend
+    container_name: datei-konverter-api
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - UPLOAD_DIR=/app/uploads
+      - MAX_FILE_SIZE=20971520
+      - CONVERTER_SERVICE_URL=http://converter:3001
+    volumes:
+      - upload-data:/app/uploads
+    depends_on:
+      converter:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - konverter-net
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "-q", "http://localhost:3000/api/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ─── LibreOffice Converter Microservice ──────────────────────
+  #
+  # WHY SEPARATE?
+  #   1. LibreOffice is ~500MB — keeps main backend image small (~50MB)
+  #   2. CPU-intensive conversions don't block API responses
+  #   3. Can scale converter independently (docker-compose scale converter=3)
+  #   4. If LibreOffice crashes, main API stays healthy
+  #   5. Different resource limits (more CPU/RAM for converter)
+  #
+  converter:
+    build:
+      context: ../converter-service
+      dockerfile: ../docker/Dockerfile.converter
+    container_name: datei-konverter-converter
+    # NO external port — only accessible within Docker network
+    expose:
+      - "3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - WORK_DIR=/tmp/converter
+    tmpfs:
+      - /tmp/converter:size=512M
+    restart: unless-stopped
+    networks:
+      - konverter-net
+    healthcheck:
+      test: [ "CMD", "wget", "--spider", "-q", "http://localhost:3001/health" ]
+      interval: 30s
+      timeout: 10s
+      start_period: 15s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+networks:
+  konverter-net:
+    driver: bridge
+
+volumes:
+  upload-data:
+    driver: local

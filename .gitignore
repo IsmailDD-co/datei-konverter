@@ -1,0 +1,25 @@
+node_modules/
+dist/
+uploads/
+.env
+.env.local
+*.log
+coverage/
+.DS_Store
+Thumbs.db
+
+# Angular
+.angular/
+
+# Capacitor
+android/
+ios/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Build
+www/
