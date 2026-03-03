@@ -1,20 +1,302 @@
-<ion-header [translucent]="true">
+<!-- ═══════════════════════════════════════════════════════════════════════
+     DateiKonverter — Ana Dashboard Sayfası
+     ═══════════════════════════════════════════════════════════════════════
+     Yapı:
+       1. Header — Logo + Dark Mode Toggle
+       2. Hero Stats — Başarılı dönüşüm sayacı
+       3. Dropzone — Drag & Drop dosya yükleme alanı
+       4. Dosya Bilgisi + Format Seçimi + Dönüştür Butonu
+       5. İlerleme Çubuğu (Progress Bar)
+       6. Dönüşüm Geçmişi Listesi
+     ═══════════════════════════════════════════════════════════════════════ -->
+
+<!-- ─── HEADER ────────────────────────────────────────────────────────── -->
+<ion-header class="ion-no-border" [translucent]="true">
   <ion-toolbar>
-    <ion-title>
-      Blank
-    </ion-title>
+    <div class="toolbar-content">
+      <div class="brand">
+        <div class="brand-icon">
+          <ion-icon name="sparkles-outline"></ion-icon>
+        </div>
+        <div class="brand-text">
+          <ion-title>DateiKonverter</ion-title>
+          <span class="brand-subtitle">Dosya Dönüştürücü</span>
+        </div>
+      </div>
+      <ion-buttons slot="end">
+        <!-- Backend bağlantı durumu göstergesi -->
+        <ion-chip [color]="converter.isOnline() ? 'success' : 'danger'" class="status-chip" id="connection-status">
+          <div class="status-dot" [class.online]="converter.isOnline()"></div>
+          <ion-label>{{ converter.isOnline() ? 'Bağlı' : 'Çevrimdışı' }}</ion-label>
+        </ion-chip>
+
+        <!-- Dark Mode Toggle -->
+        <button class="theme-toggle" (click)="theme.toggle()" id="theme-toggle-btn"
+          [attr.aria-label]="theme.isDark() ? 'Aydınlık moda geç' : 'Karanlık moda geç'">
+          <ion-icon [name]="theme.isDark() ? 'sunny-outline' : 'moon-outline'"></ion-icon>
+        </button>
+      </ion-buttons>
+    </div>
   </ion-toolbar>
 </ion-header>
 
-<ion-content [fullscreen]="true">
-  <ion-header collapse="condense">
-    <ion-toolbar>
-      <ion-title size="large">Blank</ion-title>
-    </ion-toolbar>
-  </ion-header>
+<!-- ─── İÇERİK ────────────────────────────────────────────────────────── -->
+<ion-content [fullscreen]="true" class="dashboard-content">
+  <div class="dashboard-container">
 
-  <div id="container">
-    <strong>Ready to create an app?</strong>
-    <p>Start with Ionic <a target="_blank" rel="noopener noreferrer" href="https://ionicframework.com/docs/components">UI Components</a></p>
+    <!-- ═══ HERO STATS ═══════════════════════════════════════════════════ -->
+    <section class="hero-stats" id="hero-stats-section">
+      <div class="stat-card glass-card">
+        <div class="stat-icon-wrap">
+          <ion-icon name="stats-chart-outline"></ion-icon>
+        </div>
+        <div class="stat-info">
+          <span class="stat-value">{{ converter.totalConversions() }}</span>
+          <span class="stat-label">Başarılı Dönüşüm</span>
+        </div>
+      </div>
+      <div class="stat-card glass-card">
+        <div class="stat-icon-wrap secondary">
+          <ion-icon name="folder-open-outline"></ion-icon>
+        </div>
+        <div class="stat-info">
+          <span class="stat-value">{{ converter.history().length }}</span>
+          <span class="stat-label">Toplam İşlem</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ PDF EDİTÖR BUTONU ════════════════════════════════════════ -->
+    <section class="quick-actions">
+      <button class="action-card glass-card" routerLink="/pdf-editor" id="pdf-editor-btn">
+        <div class="action-icon">
+          <ion-icon name="document-outline"></ion-icon>
+        </div>
+        <div class="action-text">
+          <span class="action-title">PDF Editör</span>
+          <span class="action-desc">Sayfaları düzenle, sırala, filigran ekle</span>
+        </div>
+        <ion-icon name="chevron-down-outline" class="action-arrow"></ion-icon>
+      </button>
+    </section>
+
+    <!-- ═══ DROPZONE — Sürükle & Bırak Alanı ═════════════════════════ -->
+    <section class="dropzone-card glass-card" [class.drag-over]="isDragOver()"
+      [class.has-file]="converter.selectedFile() !== null" (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave($event)" (drop)="onDrop($event)" (click)="openFilePicker()" role="button" tabindex="0"
+      id="dropzone" aria-label="Dosya yüklemek için tıklayın veya sürükleyin">
+      <!-- Dosya seçilmeden önceki görünüm -->
+      @if (converter.selectedFile() === null) {
+      <div class="dropzone-empty">
+        <div class="dropzone-icon-container">
+          <div class="upload-icon-ring">
+            <ion-icon name="cloud-upload-outline"></ion-icon>
+          </div>
+          <div class="pulse-ring"></div>
+          <div class="pulse-ring delay"></div>
+        </div>
+        <h2 class="dropzone-title">Dosyanızı Buraya Bırakın</h2>
+        <p class="dropzone-subtitle">
+          veya <span class="dropzone-link">dosya seçmek için tıklayın</span>
+        </p>
+        <div class="supported-formats">
+          <ion-chip size="small" color="medium" outline="true">
+            <ion-label>PDF</ion-label>
+          </ion-chip>
+          <ion-chip size="small" color="medium" outline="true">
+            <ion-label>DOCX</ion-label>
+          </ion-chip>
+          <ion-chip size="small" color="medium" outline="true">
+            <ion-label>PNG</ion-label>
+          </ion-chip>
+          <ion-chip size="small" color="medium" outline="true">
+            <ion-label>JPG</ion-label>
+          </ion-chip>
+          <ion-chip size="small" color="medium" outline="true">
+            <ion-label>WEBP</ion-label>
+          </ion-chip>
+          <ion-chip size="small" color="medium" outline="true">
+            <ion-label>+Daha</ion-label>
+          </ion-chip>
+        </div>
+      </div>
+      }
+
+      <!-- Dosya seçildikten sonraki görünüm -->
+      @if (converter.selectedFile() !== null) {
+      <div class="file-info" (click)="$event.stopPropagation()">
+        <div class="file-icon-wrap">
+          <ion-icon
+            [name]="getFormatIcon(converter.selectedFile()!.name.split('.').pop()?.toLowerCase() || '')"></ion-icon>
+        </div>
+        <div class="file-details">
+          <h3 class="file-name">{{ converter.selectedFile()!.name }}</h3>
+          <span class="file-size">
+            {{ converter.formatFileSize(converter.selectedFile()!.size) }}
+          </span>
+        </div>
+        <button class="file-remove-btn" (click)="converter.clearFile(); $event.stopPropagation()" id="clear-file-btn"
+          aria-label="Dosyayı kaldır">
+          <ion-icon name="close-circle-outline"></ion-icon>
+        </button>
+      </div>
+      }
+    </section>
+
+    <!-- ═══ FORMAT SEÇİMİ + DÖNÜŞTÜR BUTONU ══════════════════════════ -->
+    @if (converter.selectedFile() !== null) {
+    <section class="convert-controls glass-card" id="convert-controls">
+      <div class="format-row">
+        <!-- Kaynak format göstergesi -->
+        <div class="format-badge source">
+          <ion-icon
+            [name]="getFormatIcon(converter.selectedFile()!.name.split('.').pop()?.toLowerCase() || '')"></ion-icon>
+          <span>{{ formatUpper(converter.selectedFile()!.name.split('.').pop() || '') }}</span>
+        </div>
+
+        <!-- Dönüşüm ok ikonu -->
+        <div class="convert-arrow">
+          <ion-icon name="swap-horizontal-outline"></ion-icon>
+        </div>
+
+        <!-- Hedef format seçici -->
+        <ion-select [value]="converter.targetFormat()" (ionChange)="onFormatChange($event)" interface="popover"
+          placeholder="Format seçin" class="format-select" id="target-format-select" aria-label="Hedef format seçin">
+          @for (format of converter.availableTargets(); track format) {
+          <ion-select-option [value]="format">
+            {{ formatUpper(format) }}
+          </ion-select-option>
+          }
+        </ion-select>
+      </div>
+
+      <!-- Dönüştür butonu -->
+      <ion-button expand="block" [disabled]="!converter.canConvert()" (click)="startConversion()" class="convert-btn"
+        id="convert-btn" size="large">
+        @if (converter.isProcessing()) {
+        <ion-spinner name="crescent" slot="start"></ion-spinner>
+        <span>Dönüştürülüyor...</span>
+        } @else {
+        <ion-icon name="sparkles-outline" slot="start"></ion-icon>
+        <span>Dönüştür</span>
+        }
+      </ion-button>
+    </section>
+    }
+
+    <!-- ═══ İLERLEME ÇUBUĞU ══════════════════════════════════════════ -->
+    @if (converter.currentConversion() !== null) {
+    <section class="progress-section glass-card" id="progress-section">
+      @let current = converter.currentConversion()!;
+
+      <!-- Durum başlığı -->
+      <div class="progress-header">
+        <div class="progress-status">
+          <ion-icon [name]="getStatusIcon(current.status)" [color]="getStatusColor(current.status)"></ion-icon>
+          <span [class]="'status-text ' + current.status">
+            {{ getStatusText(current.status) }}
+          </span>
+        </div>
+        <span class="progress-percent">{{ current.progress }}%</span>
+      </div>
+
+      <!-- İlerleme çubuğu -->
+      <ion-progress-bar [value]="current.progress / 100" [color]="current.status === 'failed' ? 'danger' : 'primary'"
+        [type]="current.status === 'converting' ? 'indeterminate' : 'determinate'"
+        class="custom-progress"></ion-progress-bar>
+
+      <!-- Dönüşüm bilgileri -->
+      <div class="progress-info">
+        <span class="progress-detail">
+          {{ current.fileName }}
+        </span>
+        <span class="progress-detail">
+          {{ formatUpper(current.sourceFormat) }} → {{ formatUpper(current.targetFormat) }}
+        </span>
+      </div>
+
+      <!-- Başarılı ise indirme butonu -->
+      @if (current.status === 'completed' && current.downloadBlob) {
+      <ion-button expand="block" color="success" (click)="downloadResult()" class="download-btn" id="download-btn">
+        <ion-icon name="download-outline" slot="start"></ion-icon>
+        <span>İndir — {{ formatUpper(current.targetFormat) }}</span>
+      </ion-button>
+      }
+
+      <!-- Hata mesajı -->
+      @if (current.status === 'failed' && current.errorMessage) {
+      <div class="error-message">
+        <ion-icon name="warning-outline"></ion-icon>
+        <span>{{ current.errorMessage }}</span>
+      </div>
+      }
+    </section>
+    }
+
+    <!-- ═══ DÖNÜŞÜM GEÇMİŞİ ═════════════════════════════════════════ -->
+    @if (converter.history().length > 0) {
+    <section class="history-section" id="history-section">
+      <div class="section-header">
+        <h2 class="section-title">
+          <ion-icon name="time-outline"></ion-icon>
+          Dönüşüm Geçmişi
+        </h2>
+        <ion-button fill="clear" size="small" color="danger" (click)="converter.clearHistory()" id="clear-history-btn">
+          <ion-icon name="trash-outline" slot="start"></ion-icon>
+          Temizle
+        </ion-button>
+      </div>
+
+      <ion-list class="history-list" lines="none">
+        @for (record of converter.history(); track record.id) {
+        <ion-item-sliding>
+          <ion-item class="history-item glass-card" id="history-item-{{ record.id }}">
+            <!-- Sol: Durum ikonu -->
+            <div class="history-icon" slot="start">
+              <ion-icon [name]="getStatusIcon(record.status)" [color]="getStatusColor(record.status)"></ion-icon>
+            </div>
+
+            <!-- Orta: Dosya bilgileri -->
+            <ion-label>
+              <h3 class="history-filename">{{ record.fileName }}</h3>
+              <div class="history-meta">
+                <ion-badge [color]="getStatusColor(record.status)" class="format-badge-small">
+                  {{ formatUpper(record.sourceFormat) }} → {{ formatUpper(record.targetFormat) }}
+                </ion-badge>
+                <ion-note class="history-time">
+                  {{ converter.getTimeAgo(record.timestamp) }}
+                </ion-note>
+              </div>
+            </ion-label>
+
+            <!-- Sağ: Boyut bilgisi -->
+            <ion-note slot="end" class="history-size">
+              {{ converter.formatFileSize(record.originalSize) }}
+            </ion-note>
+          </ion-item>
+
+          <!-- Sola kaydırarak sil -->
+          <ion-item-options side="end">
+            <ion-item-option color="danger" (click)="converter.removeFromHistory(record.id)">
+              <ion-icon name="trash-outline" slot="icon-only"></ion-icon>
+            </ion-item-option>
+          </ion-item-options>
+        </ion-item-sliding>
+        }
+      </ion-list>
+    </section>
+    }
+
+    <!-- ═══ BOŞ DURUM ════════════════════════════════════════════════ -->
+    @if (converter.history().length === 0 && converter.selectedFile() === null) {
+    <section class="empty-state" id="empty-state">
+      <div class="empty-illustration">
+        <ion-icon name="color-palette-outline"></ion-icon>
+      </div>
+      <h3>Henüz dönüşüm yapılmadı</h3>
+      <p>Başlamak için yukarıdaki alana bir dosya sürükleyin</p>
+    </section>
+    }
+
   </div>
 </ion-content>

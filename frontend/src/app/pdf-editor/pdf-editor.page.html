@@ -1,0 +1,177 @@
+<!-- ═══════════════════════════════════════════════════════════════════════
+     PDF Editor — Sayfa Düzenleme Arayüzü
+     ═══════════════════════════════════════════════════════════════════════ -->
+
+<!-- ─── HEADER ────────────────────────────────────────────────────────── -->
+<ion-header class="ion-no-border" [translucent]="true">
+    <ion-toolbar>
+        <ion-buttons slot="start">
+            <ion-button (click)="goBack()" id="back-btn">
+                <ion-icon name="arrow-back-outline" slot="icon-only"></ion-icon>
+            </ion-button>
+        </ion-buttons>
+        <ion-title>PDF Editör</ion-title>
+        <ion-buttons slot="end">
+            @if (editor.pages().length > 0) {
+            <ion-button (click)="resetEditor()" id="reset-btn" color="medium">
+                <ion-icon name="refresh-outline" slot="icon-only"></ion-icon>
+            </ion-button>
+            }
+        </ion-buttons>
+    </ion-toolbar>
+</ion-header>
+
+<!-- ─── İÇERİK ────────────────────────────────────────────────────────── -->
+<ion-content [fullscreen]="true" class="editor-content">
+    <div class="editor-container">
+
+        <!-- ═══ DOSYA SEÇİMİ (PDF yüklenmemiş ise) ═══════════════════════ -->
+        @if (editor.pages().length === 0 && !editor.isLoading()) {
+        <section class="upload-section glass-card" (dragover)="onDropzoneDragOver($event)"
+            (drop)="onDropzoneDrop($event)" (click)="openFilePicker()" id="pdf-upload-zone">
+            <div class="upload-icon-wrap">
+                <ion-icon name="document-outline"></ion-icon>
+            </div>
+            <h2>PDF Dosyası Seçin</h2>
+            <p>Düzenlemek istediğiniz PDF'i sürükleyin veya tıklayın</p>
+            <ion-chip color="primary" outline="true">
+                <ion-label>.PDF</ion-label>
+            </ion-chip>
+        </section>
+        }
+
+        <!-- ═══ YÜKLENİYOR ═══════════════════════════════════════════════ -->
+        @if (editor.isLoading()) {
+        <section class="loading-section">
+            <ion-spinner name="crescent" color="primary"></ion-spinner>
+            <p>PDF yükleniyor ve önizlemeler oluşturuluyor...</p>
+        </section>
+        }
+
+        <!-- ═══ HATA MESAJI ══════════════════════════════════════════════ -->
+        @if (editor.errorMessage()) {
+        <section class="error-section glass-card">
+            <ion-icon name="close-circle-outline" color="danger"></ion-icon>
+            <p>{{ editor.errorMessage() }}</p>
+            <ion-button fill="outline" color="danger" (click)="resetEditor()">
+                Tekrar Dene
+            </ion-button>
+        </section>
+        }
+
+        <!-- ═══ BAŞARI MESAJI ════════════════════════════════════════════ -->
+        @if (successMessage()) {
+        <section class="success-toast">
+            <ion-icon name="checkmark-circle-outline"></ion-icon>
+            <span>{{ successMessage() }}</span>
+        </section>
+        }
+
+        <!-- ═══ DÜZENLEME ARAÇ ÇUBUĞU ════════════════════════════════════ -->
+        @if (editor.pages().length > 0) {
+        <section class="toolbar-section glass-card" id="editor-toolbar">
+            <div class="toolbar-info">
+                <ion-badge color="primary">
+                    {{ editor.activePageCount() }} / {{ editor.totalPageCount() }} Sayfa
+                </ion-badge>
+                @if (editor.hasChanges()) {
+                <ion-badge color="warning">Değişiklik var</ion-badge>
+                }
+            </div>
+
+            <!-- Filigran input -->
+            <div class="watermark-input-wrap">
+                <ion-icon name="water-outline"></ion-icon>
+                <input type="text" placeholder="Filigran metni (opsiyonel)" [value]="watermarkValue"
+                    (input)="onWatermarkChange($event)" class="watermark-input" id="watermark-input" />
+            </div>
+
+            <!-- Aksiyon butonları -->
+            <div class="toolbar-actions">
+                <ion-button fill="outline" color="primary" (click)="downloadPdf()" [disabled]="editor.isSaving()"
+                    id="download-pdf-btn" size="small">
+                    <ion-icon name="download-outline" slot="start"></ion-icon>
+                    İndir
+                </ion-button>
+                <ion-button color="primary" (click)="savePdf()" [disabled]="editor.isSaving()" id="save-pdf-btn"
+                    size="small">
+                    @if (editor.isSaving()) {
+                    <ion-spinner name="crescent" slot="start"></ion-spinner>
+                    } @else {
+                    <ion-icon name="cloud-upload-outline" slot="start"></ion-icon>
+                    }
+                    Kaydet
+                </ion-button>
+            </div>
+        </section>
+
+        <!-- ═══ SAYFA GRID'İ ═══════════════════════════════════════════ -->
+        <section class="pages-grid" id="pages-grid">
+            <p class="drag-hint">
+                <ion-icon name="reorder-three-outline"></ion-icon>
+                Sayfaları sıralamak için sürükleyin • Silmek için çarpıya tıklayın
+            </p>
+
+            @for (page of editor.pages(); track page.pageNumber; let i = $index) {
+            <!-- Drop hedefi göstergesi -->
+            @if (dropTargetIndex() === i && dragIndex() !== null && dragIndex() !== i) {
+            <div class="drop-indicator"></div>
+            }
+
+            <div class="page-card glass-card" [class.deleted]="page.isDeleted" [class.dragging]="dragIndex() === i"
+                (mousedown)="onDragStart($event, i)" (touchstart)="onDragStart($event, i)"
+                id="page-card-{{ page.pageNumber }}">
+                <!-- Sayfa numarası -->
+                <div class="page-number-badge">
+                    <span>{{ page.pageNumber }}</span>
+                </div>
+
+                <!-- Thumbnail -->
+                <div class="page-thumbnail">
+                    @if (page.thumbnailUrl) {
+                    <img [src]="page.thumbnailUrl" [alt]="'Sayfa ' + page.pageNumber" loading="lazy"
+                        draggable="false" />
+                    } @else {
+                    <div class="thumbnail-placeholder">
+                        <ion-icon name="document-outline"></ion-icon>
+                        <span>Sayfa {{ page.pageNumber }}</span>
+                    </div>
+                    }
+                    @if (page.isDeleted) {
+                    <div class="deleted-overlay">
+                        <ion-icon name="trash-outline"></ion-icon>
+                        <span>Silinecek</span>
+                    </div>
+                    }
+                </div>
+
+                <!-- Sayfa bilgileri -->
+                <div class="page-info">
+                    <span class="page-dimensions">
+                        {{ page.width | number:'1.0-0' }} × {{ page.height | number:'1.0-0' }} pt
+                    </span>
+
+                    <!-- Sil / Geri Al butonu -->
+                    <button class="page-action-btn" [class.restore]="page.isDeleted"
+                        (click)="toggleDelete(page.pageNumber, $event)"
+                        (touchend)="toggleDelete(page.pageNumber, $event)"
+                        [attr.aria-label]="page.isDeleted ? 'Geri al' : 'Sil'">
+                        <ion-icon [name]="page.isDeleted ? 'refresh-outline' : 'close-circle-outline'"></ion-icon>
+                    </button>
+                </div>
+
+                <!-- Sürükle tutacağı -->
+                <div class="drag-handle">
+                    <ion-icon name="reorder-three-outline"></ion-icon>
+                </div>
+            </div>
+            }
+
+            <!-- Son eleman sonrası drop göstergesi -->
+            @if (dropTargetIndex() === editor.pages().length && dragIndex() !== null) {
+            <div class="drop-indicator"></div>
+            }
+        </section>
+        }
+    </div>
+</ion-content>

@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { upload } from '../middleware/upload.middleware';
+import { validateMimeType } from '../middleware/security.middleware';
 import { ConvertService } from '../services/convert.service';
 import path from 'path';
 import fs from 'fs';
@@ -37,6 +38,7 @@ convertRouter.post(
             next();
         });
     },
+    validateMimeType,
     async (req: Request, res: Response, next: NextFunction) => {
         try {
             // Validate file

@@ -2,19 +2,27 @@ import multer from 'multer';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config';
+import { sanitizeFileName } from './security.middleware';
 
 /**
- * Multer Storage Configuration
- * 
- * Strategy: UUID-based filenames to prevent collisions.
- * Original filename is preserved in metadata, not on disk.
- * This prevents path traversal attacks and encoding issues.
+ * Multer Storage Configuration — Güvenli Dosya Yükleme
+ *
+ * Güvenlik katmanları:
+ *   1. UUID tabanlı dosya adları → çakışma ve path traversal önleme
+ *   2. Dosya adı sanitizasyonu → orijinal adda tehlikeli karakter temizleme
+ *   3. Dosya boyutu limiti → 20MB (DoS koruması)
+ *   4. Dosya tipi filtresi → sadece izin verilen uzantılar
+ *   5. Tek seferde max 5 dosya
  */
 const storage = multer.diskStorage({
     destination: (_req, _file, cb) => {
         cb(null, config.uploadDir);
     },
     filename: (_req, file, cb) => {
+        // Orijinal adı sanitize et (metadata için saklanır)
+        file.originalname = sanitizeFileName(file.originalname);
+
+        // Disk'te UUID ile sakla
         const ext = path.extname(file.originalname).toLowerCase();
         const uniqueName = `${uuidv4()}${ext}`;
         cb(null, uniqueName);
@@ -22,7 +30,8 @@ const storage = multer.diskStorage({
 });
 
 /**
- * File filter — validates file type against supported formats.
+ * File filter — uzantı bazlı doğrulama.
+ * İkinci katman olarak MIME type doğrulaması security middleware'da yapılır.
  */
 const fileFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
     const ext = path.extname(file.originalname).toLowerCase();
@@ -41,16 +50,21 @@ const fileFilter = (_req: any, file: Express.Multer.File, cb: multer.FileFilterC
 };
 
 /**
- * Configured Multer instance
- * - Max file size: 20MB (configurable via env)
- * - UUID filenames for security
- * - File type validation
+ * Güvenli Multer instance
+ *
+ * Limitler:
+ *   - fileSize: 20MB (config'den gelir)
+ *   - files: tek istekte max 5 dosya
+ *   - fieldSize: 1MB (form field değerleri)
+ *   - fields: max 10 form field
  */
 export const upload = multer({
     storage,
     fileFilter,
     limits: {
-        fileSize: config.maxFileSize, // 20MB
-        files: 5, // Max 5 files per request
+        fileSize: config.maxFileSize,   // 20MB
+        files: 5,                        // Max 5 dosya / istek
+        fieldSize: 1 * 1024 * 1024,     // 1MB max field boyutu
+        fields: 10,                      // Max 10 form field
     },
 });

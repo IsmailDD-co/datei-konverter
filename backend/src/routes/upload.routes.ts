@@ -1,20 +1,19 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import path from 'path';
 import { upload } from '../middleware/upload.middleware';
+import { validateMimeType } from '../middleware/security.middleware';
 import { config } from '../config';
 
 export const uploadRouter = Router();
 
 /**
  * POST /api/upload
- * 
- * Accepts a single file upload with field name "file".
- * Returns file metadata including original name, stored name, size, and detected category.
- * 
- * Architecture Note:
- * This is where the Strategy Pattern will plug in.
- * After upload, a ConversionStrategy is selected based on file type,
- * and the file is queued for conversion.
+ *
+ * Güvenlik katmanları:
+ *   1. Rate limiting (server.ts'de)
+ *   2. Multer dosya boyutu + uzantı kontrolü
+ *   3. MIME type doğrulama
+ *   4. Dosya adı sanitizasyonu (upload middleware'da)
  */
 uploadRouter.post(
     '/',
@@ -24,6 +23,7 @@ uploadRouter.post(
             next();
         });
     },
+    validateMimeType, // MIME type doğrulama
     async (req: Request, res: Response) => {
         if (!req.file) {
             return res.status(400).json({

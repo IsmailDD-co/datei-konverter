@@ -1,0 +1,527 @@
+/**
+ * PDF Editor — Stiller
+ *
+ * Responsive tasarım:
+ *   - Mobil: 2 sütun grid
+ *   - Tablet: 3 sütun
+ *   - Masaüstü: 4 sütun
+ *
+ * Drag & Drop:
+ *   - .dragging: Sürüklenen element (yarı-şeffaf)
+ *   - .drag-ghost: Kopyalanan element (gölgeli)
+ *   - .drop-indicator: Bırakma hedef çizgisi
+ */
+
+// ─── Header ─────────────────────────────────────────────────
+ion-header ion-toolbar {
+    --background: transparent;
+    --border-width: 0;
+
+    ion-title {
+        font-weight: 700;
+        font-size: 18px;
+        letter-spacing: -0.3px;
+    }
+}
+
+// ─── Container ──────────────────────────────────────────────
+.editor-content {
+    --background: var(--dk-surface);
+}
+
+.editor-container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 16px;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 32px);
+}
+
+// ─── Glass Card ─────────────────────────────────────────────
+.glass-card {
+    background: var(--dk-card-bg);
+    border: 1px solid var(--dk-card-border);
+    border-radius: var(--dk-radius);
+    box-shadow: var(--dk-shadow);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+// ─── Upload Section ─────────────────────────────────────────
+.upload-section {
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    border: 2px dashed var(--dk-dropzone-border);
+    background: var(--dk-dropzone-bg);
+    transition: all 0.3s ease;
+    margin-bottom: 20px;
+
+    &:hover {
+        border-color: var(--ion-color-primary);
+        box-shadow: var(--dk-shadow-hover);
+    }
+
+    .upload-icon-wrap {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, rgba(124, 77, 255, 0.12), rgba(0, 188, 212, 0.12));
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 20px;
+
+        ion-icon {
+            font-size: 32px;
+            color: var(--ion-color-primary);
+        }
+    }
+
+    h2 {
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--dk-text-primary);
+        margin: 0 0 8px;
+    }
+
+    p {
+        font-size: 14px;
+        color: var(--dk-text-secondary);
+        margin: 0 0 16px;
+    }
+}
+
+// ─── Loading ────────────────────────────────────────────────
+.loading-section {
+    text-align: center;
+    padding: 64px 24px;
+
+    ion-spinner {
+        width: 48px;
+        height: 48px;
+        margin-bottom: 16px;
+    }
+
+    p {
+        font-size: 15px;
+        color: var(--dk-text-secondary);
+        font-weight: 500;
+    }
+}
+
+// ─── Error ──────────────────────────────────────────────────
+.error-section {
+    text-align: center;
+    padding: 32px 24px;
+    margin-bottom: 20px;
+
+    ion-icon {
+        font-size: 40px;
+        margin-bottom: 12px;
+    }
+
+    p {
+        font-size: 14px;
+        color: var(--ion-color-danger);
+        font-weight: 500;
+        margin: 0 0 16px;
+    }
+}
+
+// ─── Success Toast ──────────────────────────────────────────
+.success-toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ion-color-success);
+    color: #fff;
+    padding: 12px 24px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    z-index: 9999;
+    box-shadow: 0 8px 24px rgba(0, 200, 83, 0.35);
+    animation: slideUp 0.3s ease;
+
+    ion-icon {
+        font-size: 20px;
+    }
+}
+
+// ─── Toolbar ────────────────────────────────────────────────
+.toolbar-section {
+    padding: 16px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.toolbar-info {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+
+    ion-badge {
+        font-weight: 700;
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 8px;
+    }
+}
+
+.watermark-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--dk-dropzone-bg);
+    border: 1px solid var(--dk-card-border);
+    border-radius: var(--dk-radius-sm);
+    padding: 8px 14px;
+    transition: border-color 0.2s ease;
+
+    &:focus-within {
+        border-color: var(--ion-color-primary);
+        box-shadow: 0 0 0 2px rgba(124, 77, 255, 0.15);
+    }
+
+    ion-icon {
+        font-size: 20px;
+        color: var(--dk-text-secondary);
+        flex-shrink: 0;
+    }
+}
+
+.watermark-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--dk-text-primary);
+    font-size: 14px;
+    font-weight: 500;
+    font-family: inherit;
+    outline: none;
+
+    &::placeholder {
+        color: var(--dk-text-secondary);
+        opacity: 0.7;
+    }
+}
+
+.toolbar-actions {
+    display: flex;
+    gap: 8px;
+
+    ion-button {
+        flex: 1;
+        --border-radius: var(--dk-radius-sm);
+        font-weight: 700;
+        font-size: 13px;
+        height: 40px;
+    }
+}
+
+// ─── Drag Hint ──────────────────────────────────────────────
+.drag-hint {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--dk-text-secondary);
+    font-weight: 500;
+    margin: 0 0 12px;
+    padding: 0;
+
+    ion-icon {
+        font-size: 16px;
+    }
+}
+
+// ─── Pages Grid ─────────────────────────────────────────────
+.pages-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    position: relative;
+}
+
+// ─── Page Card ──────────────────────────────────────────────
+.page-card {
+    position: relative;
+    padding: 8px;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+
+    &:hover {
+        box-shadow: var(--dk-shadow-hover);
+        transform: translateY(-2px);
+    }
+
+    &:active {
+        cursor: grabbing;
+    }
+
+    // Sürüklenen element
+    &.dragging {
+        opacity: 0.3;
+        transform: scale(0.95);
+        border: 2px dashed var(--ion-color-primary);
+    }
+
+    // Silinecek sayfa
+    &.deleted {
+        opacity: 0.5;
+
+        .page-thumbnail img {
+            filter: grayscale(1) brightness(0.7);
+        }
+    }
+}
+
+// ─── Page Number Badge ──────────────────────────────────────
+.page-number-badge {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--dk-gradient-start), var(--dk-gradient-end));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+    box-shadow: 0 2px 8px rgba(124, 77, 255, 0.3);
+
+    span {
+        font-size: 12px;
+        font-weight: 800;
+        color: #fff;
+    }
+}
+
+// ─── Thumbnail ──────────────────────────────────────────────
+.page-thumbnail {
+    position: relative;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #f0f0f5;
+    aspect-ratio: 210 / 297; // A4 ratio
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+        transition: filter 0.3s ease;
+    }
+}
+
+.thumbnail-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(124, 77, 255, 0.05);
+
+    ion-icon {
+        font-size: 36px;
+        color: var(--dk-text-secondary);
+        opacity: 0.5;
+    }
+
+    span {
+        font-size: 12px;
+        color: var(--dk-text-secondary);
+        font-weight: 500;
+    }
+}
+
+.deleted-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 23, 68, 0.15);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    backdrop-filter: blur(2px);
+
+    ion-icon {
+        font-size: 28px;
+        color: var(--ion-color-danger);
+    }
+
+    span {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--ion-color-danger);
+    }
+}
+
+// ─── Page Info ──────────────────────────────────────────────
+.page-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 4px 4px;
+}
+
+.page-dimensions {
+    font-size: 11px;
+    color: var(--dk-text-secondary);
+    font-weight: 500;
+}
+
+.page-action-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+
+    ion-icon {
+        font-size: 20px;
+        color: var(--ion-color-danger);
+    }
+
+    &:hover {
+        background: rgba(255, 23, 68, 0.1);
+    }
+
+    &.restore {
+        ion-icon {
+            color: var(--ion-color-success);
+        }
+
+        &:hover {
+            background: rgba(0, 200, 83, 0.1);
+        }
+    }
+}
+
+// ─── Drag Handle ────────────────────────────────────────────
+.drag-handle {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.15);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+
+    ion-icon {
+        font-size: 18px;
+        color: #fff;
+    }
+}
+
+// ─── Drop Indicator ─────────────────────────────────────────
+.drop-indicator {
+    height: 4px;
+    background: linear-gradient(90deg, var(--dk-gradient-start), var(--dk-gradient-end));
+    border-radius: 2px;
+    grid-column: 1 / -1;
+    animation: pulse-glow 1s ease-in-out infinite;
+    box-shadow: 0 0 12px rgba(124, 77, 255, 0.4);
+}
+
+@keyframes pulse-glow {
+
+    0%,
+    100% {
+        opacity: 0.7;
+    }
+
+    50% {
+        opacity: 1;
+    }
+}
+
+// ─── Ghost Element (JS ile oluşturulur) ─────────────────────
+:global(.drag-ghost) {
+    opacity: 0.85;
+    transform: rotate(2deg) scale(1.05);
+    box-shadow: 0 16px 48px rgba(124, 77, 255, 0.35);
+    border: 2px solid var(--ion-color-primary);
+    border-radius: var(--dk-radius);
+    transition: none;
+}
+
+// ─── Animasyonlar ───────────────────────────────────────────
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(16px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
+// ─── Responsive — Tablet ────────────────────────────────────
+@media (min-width: 576px) {
+    .pages-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+    }
+
+    .toolbar-section {
+        flex-direction: row;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .watermark-input-wrap {
+        flex: 1;
+        min-width: 200px;
+    }
+
+    .toolbar-actions {
+        flex: 0 0 auto;
+
+        ion-button {
+            flex: 0 0 auto;
+        }
+    }
+}
+
+// ─── Responsive — Masaüstü ──────────────────────────────────
+@media (min-width: 992px) {
+    .pages-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 20px;
+    }
+
+    .editor-container {
+        padding: 24px;
+    }
+
+    .page-card:hover {
+        transform: translateY(-4px);
+    }
+}

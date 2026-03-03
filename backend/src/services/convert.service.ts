@@ -2,6 +2,7 @@ import { IConverterStrategy, ConversionResult, ConversionPair } from '../strateg
 import { WordToPdfStrategy } from '../strategies/word-to-pdf.strategy';
 import { ImageConverterStrategy } from '../strategies/image-converter.strategy';
 import { PdfToImageStrategy } from '../strategies/pdf-to-image.strategy';
+import { ImageToPdfStrategy } from '../strategies/image-to-pdf.strategy';
 import { LibreOfficeStrategy } from '../strategies/libreoffice.strategy';
 
 /**
@@ -54,6 +55,7 @@ export class ConvertService {
         // Register built-in strategies (order matters — first match wins)
         this.registerStrategy(new WordToPdfStrategy());
         this.registerStrategy(new ImageConverterStrategy());
+        this.registerStrategy(new ImageToPdfStrategy());   // PNG/JPG/WEBP → PDF
         this.registerStrategy(new PdfToImageStrategy());
         this.registerStrategy(new LibreOfficeStrategy());
 
